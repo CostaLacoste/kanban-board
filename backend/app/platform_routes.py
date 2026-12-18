@@ -384,7 +384,7 @@ def create_platform_router(
         actor_for(request)
         if data.workspace_id:
             workspace_actor(request, data.workspace_id)
-        return platform.assistant(data.action, data.text, data.task, data.workspace_id)
+        return platform.assistant(data.action, data.text, data.task, data.workspace_id, data.language)
 
     @router.get("/workspaces/{workspace_id}/backups", tags=["backups"])
     def list_backups(workspace_id: str, request: Request) -> list[dict[str, Any]]:

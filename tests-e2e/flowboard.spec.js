@@ -217,7 +217,7 @@ test("командная палитра, пакетные операции, вр
 
   const firstCard = page.locator(".task-card").filter({ hasText: "Задача с вложением" });
   await expect(firstCard.getByRole("link", { name: /brief\.txt/ })).toBeVisible();
-  await expect(firstCard.locator(".task-time")).toContainText("60m");
+  await expect(firstCard.locator(".task-time")).toContainText(/60\s*мин/);
   await firstCard.getByRole("button", { name: "Старт" }).click();
   await expect(firstCard.getByRole("button", { name: "Стоп" })).toBeVisible();
   await firstCard.getByRole("button", { name: "Стоп" }).click();
@@ -363,6 +363,15 @@ test("показывает комментарии и упоминания в з�
 });
 
 test("открывает платформенную консоль и переводит её", async ({ page }) => {
+  let assistantRequest;
+  await page.route("**/api/v1/assistant", async (route) => {
+    assistantRequest = route.request().postDataJSON();
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({ action: "checklist", checklist: [{ text: "Уточнити результат", done: false }] }),
+    });
+  });
   await page.setViewportSize({ width: 1370, height: 1240 });
   await page.locator('[data-action="open-platform"]').click();
   await expect(page.locator("#platform-title")).toHaveText("Командная платформа");
@@ -382,6 +391,10 @@ test("открывает платформенную консоль и перев
   await page.locator("#language-select").selectOption("uk");
   await expect(page.locator("#platform-title")).toHaveText("Командна платформа");
   await expect(page.locator('[data-action="create-workspace"]')).toHaveText("Створити");
+  await page.evaluate(() => localStorage.setItem("flowboard-api-url", "http://flowboard.test/api/v1"));
+  await page.locator('[data-assistant-action="checklist"]').click();
+  await expect(page.locator("[data-assistant-result]")).toHaveText("• Уточнити результат");
+  expect(assistantRequest.language).toBe("uk");
 });
 
 test("импорт, расширенный поиск, дашборд и конструктор правил", async ({ page }) => {

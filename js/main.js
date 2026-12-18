@@ -32,6 +32,7 @@ import { renderArchive, renderBoard, renderCalendar, showNotification } from "./
 import {
   detectPreferredLanguage,
   getLanguage,
+  getLocale,
   setLanguage,
   t,
   translateDocument,
@@ -237,14 +238,18 @@ function getBoardTasks({ archived = false } = {}) {
   );
 }
 
+function getBoardDisplayName(board) {
+  if (!board) return t("workspace.board");
+  if (board.id === "default" && board.name === "Основная доска") return t("board.default");
+  if (!board.name || board.name === "Без названия") return t("workspace.board");
+  return board.name;
+}
+
 function syncBoardSelect() {
   const boards = getBoards();
   boardSelect.replaceChildren();
   boards.forEach((item) => {
-    const name = item.id === "default" && item.name === "Основная доска"
-      ? t("board.default")
-      : item.name;
-    boardSelect.add(new Option(name, item.id));
+    boardSelect.add(new Option(getBoardDisplayName(item), item.id));
   });
 
   if (!getBoardById(activeBoardId)) {
@@ -253,9 +258,7 @@ function syncBoardSelect() {
 
   boardSelect.value = activeBoardId;
   const activeBoard = getBoardById(activeBoardId);
-  boardTitle.textContent = activeBoard?.id === "default" && activeBoard.name === "Основная доска"
-    ? t("board.default")
-    : activeBoard?.name ?? t("workspace.board");
+  boardTitle.textContent = getBoardDisplayName(activeBoard);
 }
 
 function syncTagFilter(tasks) {
@@ -453,6 +456,84 @@ function roleLabel(role) {
   return t(`account.role.${role}`);
 }
 
+function fieldTypeLabel(fieldType) {
+  const keys = {
+    text: "platform.fieldTypeText",
+    number: "platform.fieldTypeNumber",
+    date: "platform.fieldTypeDate",
+    select: "platform.fieldTypeSelect",
+    user: "platform.fieldTypeUser",
+  };
+  return t(keys[fieldType] || "platform.fieldTypeText");
+}
+
+function integrationKindLabel(kind) {
+  return kind === "calendar"
+    ? t("view.calendar")
+    : String(kind || "").replace(/^./, (letter) => letter.toUpperCase());
+}
+
+function automationTriggerLabel(trigger) {
+  return t({
+    overdue: "automation.triggerOverdue",
+    dueToday: "automation.triggerDueToday",
+    status: "automation.triggerStatus",
+    priority: "automation.triggerPriority",
+    tag: "automation.triggerTag",
+  }[trigger] || "automation.triggerStatus");
+}
+
+function automationActionLabel(action) {
+  return t({
+    setPriority: "automation.actionPriority",
+    setStatus: "automation.actionStatus",
+    addTag: "automation.actionTag",
+  }[action] || "automation.actionStatus");
+}
+
+function automationValueLabel(value) {
+  if (["low", "medium", "high"].includes(value)) return t(`priority.${value}`);
+  if (columns.some((column) => column.id === value)) return getColumnName(value);
+  return value;
+}
+
+function formatInterfaceDate(value) {
+  return new Intl.DateTimeFormat(getLocale(), { dateStyle: "short", timeStyle: "short" })
+    .format(new Date(value));
+}
+
+function formatMinutes(minutes) {
+  return new Intl.NumberFormat(getLocale(), {
+    style: "unit",
+    unit: "minute",
+    unitDisplay: "narrow",
+  }).format(minutes);
+}
+
+function renderAssistantResult(output, result) {
+  if (Array.isArray(result?.checklist)) {
+    output.textContent = result.checklist.map((item) => `• ${item.text}`).join("\n");
+    return;
+  }
+  if (typeof result?.summary === "string") {
+    output.textContent = result.summary || t("platform.empty");
+    return;
+  }
+  if (Array.isArray(result?.tasks)) {
+    output.textContent = result.tasks.length
+      ? result.tasks.map((item, index) => `${index + 1}. ${item.title}`).join("\n")
+      : t("platform.empty");
+    return;
+  }
+  if (Array.isArray(result?.capacity)) {
+    output.textContent = result.capacity.length
+      ? result.capacity.map((item) => `${item.assignee}: ${formatMinutes(item.minutes)}`).join("\n")
+      : t("platform.empty");
+    return;
+  }
+  output.textContent = t("platform.empty");
+}
+
 function renderAccountPanel() {
   const configuration = getApiConfiguration();
   accountApiUrl.value = configuration.url;
@@ -520,7 +601,7 @@ function renderAccountPanel() {
     const agent = document.createElement("strong");
     agent.textContent = session.current ? `${t("account.currentSession")} · ${session.userAgent}` : session.userAgent;
     const address = document.createElement("span");
-    address.textContent = `${session.ipAddress} · ${new Intl.DateTimeFormat(undefined, { dateStyle: "short", timeStyle: "short" }).format(new Date(session.lastSeenAt))}`;
+    address.textContent = `${session.ipAddress} · ${formatInterfaceDate(session.lastSeenAt)}`;
     identity.append(agent, address);
     const revoke = document.createElement("button");
     revoke.className = "mini-button";
@@ -582,7 +663,7 @@ function platformRow(title, detail = "") {
 function renderPlatformConsole() {
   const workspaceId = getActiveWorkspaceId();
   workspaceList.replaceChildren(...cloudWorkspaces.map((workspace) => {
-    const row = platformRow(workspace.name, workspace.role);
+    const row = platformRow(workspace.name, roleLabel(workspace.role));
     const open = document.createElement("button");
     open.type = "button";
     open.className = "mini-button";
@@ -598,7 +679,7 @@ function renderPlatformConsole() {
     ? `${t("security.email")}: ${security.emailVerified ? "✓" : "—"} · 2FA: ${security.totpEnabled ? "✓" : "—"} · Passkeys: ${security.passkeys}`
     : t("platform.empty");
   integrationList.replaceChildren(...cloudIntegrations.map((item) => {
-    const row = platformRow(item.name, item.kind);
+    const row = platformRow(item.name, integrationKindLabel(item.kind));
     if (["slack", "telegram"].includes(item.kind)) {
       const testButton = document.createElement("button");
       testButton.type = "button";
@@ -610,13 +691,13 @@ function renderPlatformConsole() {
     }
     return row;
   }));
-  customFieldList.replaceChildren(...cloudCustomFields.map((item) => platformRow(item.name, item.fieldType)));
+  customFieldList.replaceChildren(...cloudCustomFields.map((item) => platformRow(item.name, fieldTypeLabel(item.fieldType))));
   auditList.replaceChildren(...auditEntries.slice(0, 50).map((item) => platformRow(
     `${item.action.toUpperCase()} ${item.resource}`,
-    `${item.user} · ${new Intl.DateTimeFormat(undefined, { dateStyle: "short", timeStyle: "short" }).format(new Date(item.createdAt))}`,
+    `${item.user} · ${formatInterfaceDate(item.createdAt)}`,
   )));
   backupList.replaceChildren(...cloudBackups.map((backup) => {
-    const row = platformRow(backup.name, new Intl.DateTimeFormat(undefined, { dateStyle: "short", timeStyle: "short" }).format(new Date(backup.createdAt)));
+    const row = platformRow(backup.name, formatInterfaceDate(backup.createdAt));
     for (const [action, label] of [["download-cloud-backup", "↓"], ["restore-cloud-backup", "↺"]]) {
       const control = document.createElement("button"); control.type = "button"; control.className = "mini-button";
       control.dataset.action = action; control.dataset.backupId = backup.id; control.textContent = label; row.append(control);
@@ -711,7 +792,7 @@ function renderNotificationCenter() {
     const footer = document.createElement("div");
     footer.className = "comment-item__meta";
     const date = document.createElement("time");
-    date.textContent = new Intl.DateTimeFormat(undefined, { dateStyle: "short", timeStyle: "short" }).format(new Date(notification.createdAt));
+    date.textContent = formatInterfaceDate(notification.createdAt);
     footer.append(date);
     if (!notification.readAt) {
       const read = document.createElement("button");
@@ -729,7 +810,12 @@ function renderNotificationCenter() {
 
 function renderAutomationRules() {
   automationRuleList.replaceChildren(...(automations.rules || []).map((rule) => {
-    const row = platformRow(rule.name, `${rule.trigger}${rule.triggerValue ? `:${rule.triggerValue}` : ""} → ${rule.action}:${rule.actionValue}`);
+    const triggerValue = rule.triggerValue ? `: ${automationValueLabel(rule.triggerValue)}` : "";
+    const actionValue = rule.actionValue ? `: ${automationValueLabel(rule.actionValue)}` : "";
+    const row = platformRow(
+      rule.name,
+      `${automationTriggerLabel(rule.trigger)}${triggerValue} · ${automationActionLabel(rule.action)}${actionValue}`,
+    );
     const remove = document.createElement("button"); remove.type = "button"; remove.className = "mini-button";
     remove.dataset.action = "delete-automation-rule"; remove.dataset.ruleId = rule.id; remove.textContent = "×"; row.append(remove);
     return row;
@@ -743,7 +829,7 @@ function renderDashboard() {
   const values = {
     overview: [t("feature.overview"), `${tasks.filter((item) => item.status === "done").length}/${tasks.length}`],
     deadlines: [t("feature.deadlines"), tasks.filter((item) => item.deadline && item.deadline <= today && item.status !== "done").length],
-    workload: [t("feature.workload"), `${tasks.filter((item) => item.status !== "done").reduce((sum, item) => sum + Number(item.estimatedMinutes || 0), 0)}m`],
+    workload: [t("feature.workload"), formatMinutes(tasks.filter((item) => item.status !== "done").reduce((sum, item) => sum + Number(item.estimatedMinutes || 0), 0))],
     goals: [t("feature.goals"), goals.length],
   };
   Object.entries(values).forEach(([key, [label, value]]) => {
@@ -830,8 +916,7 @@ function renderTaskComments(task) {
     author.textContent = comment.author;
     const date = document.createElement("time");
     date.dateTime = comment.createdAt;
-    date.textContent = new Intl.DateTimeFormat(undefined, { dateStyle: "short", timeStyle: "short" })
-      .format(new Date(comment.createdAt));
+    date.textContent = formatInterfaceDate(comment.createdAt);
     const body = document.createElement("p");
     appendCommentText(body, comment.text);
     meta.append(author, date);
@@ -1119,7 +1204,7 @@ function renderProductivityHub() {
   activity.slice(0, 12).forEach((entry) => {
     const item = document.createElement("li");
     const action = String(entry.action).startsWith("action.") ? t(entry.action) : entry.action;
-    item.textContent = `${action} · ${new Intl.DateTimeFormat(undefined, { dateStyle: "short", timeStyle: "short" }).format(new Date(entry.createdAt))}`;
+    item.textContent = `${action} · ${formatInterfaceDate(entry.createdAt)}`;
     activityList.append(item);
   });
   document.querySelectorAll("[data-automation]").forEach((input) => {
@@ -1638,7 +1723,7 @@ form.addEventListener("submit", (event) => {
     delete form.elements.comment.dataset.parentId;
   } catch (error) {
     discardLastSnapshot();
-    showNotification(error.message, "error");
+    showNotification(error.code === "TASK_TITLE_REQUIRED" ? t("task.titleRequired") : error.message, "error");
   }
 });
 
@@ -1795,7 +1880,7 @@ document.addEventListener("click", (event) => {
     }
     case "test-integration":
       void testIntegration(button.dataset.integrationId)
-        .then(() => showNotification("Integration OK"))
+        .then(() => showNotification(t("platform.integrationOk")))
         .catch(() => showNotification(t("account.error"), "error"));
       break;
     case "create-custom-field": {
@@ -2234,8 +2319,9 @@ platformDialog.addEventListener("click", (event) => {
   void runAssistant({
     action,
     workspaceId: getActiveWorkspaceId() || null,
+    language: getLanguage(),
     text: document.querySelector("#assistant-text").value,
-  }).then((result) => { output.textContent = JSON.stringify(result, null, 2); })
+  }).then((result) => renderAssistantResult(output, result))
     .catch((error) => { output.textContent = error.message; });
 });
 

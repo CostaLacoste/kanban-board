@@ -104,6 +104,10 @@ def test_platform_fields_sharing_operations_assistant_and_audit(client: TestClie
         "action": "checklist", "workspaceId": workspace_id, "text": "Plan work. Build feature. Verify release.",
     }).json()
     assert len(assistant["checklist"]) == 3
+    localized_assistant = client.post("/api/v1/assistant", headers=headers, json={
+        "action": "checklist", "workspaceId": workspace_id, "language": "en", "text": "",
+    }).json()
+    assert localized_assistant["checklist"][0]["text"] == "Clarify the result"
     audit = client.get(f"/api/v1/workspaces/{workspace_id}/audit", headers=headers).json()
     assert any(item["resource"] == "/api/v1/custom-fields" for item in audit)
 

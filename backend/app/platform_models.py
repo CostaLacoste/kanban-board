@@ -105,6 +105,7 @@ class CollaborationOperation(ApiModel):
 class AssistantRequest(ApiModel):
     action: Literal["checklist", "summary", "prioritize", "capacity"]
     workspace_id: str | None = Field(default=None, alias="workspaceId")
+    language: Literal["ru", "en", "ig", "uz", "uk", "he", "yi"] = "ru"
     text: str = Field(default="", max_length=10_000)
     task: dict[str, Any] | None = None
 

@@ -477,11 +477,20 @@ class PlatformService:
             rows = connection.execute("SELECT * FROM collaboration_operations WHERE task_id=? AND lamport>? ORDER BY lamport,created_at LIMIT 1000", (task_id, after)).fetchall()
         return [{"id": r["id"], "workspaceId": r["workspace_id"], "taskId": r["task_id"], "clientId": r["client_id"], "userId": r["user_id"], "field": r["field"], "operation": json.loads(r["operation"]), "lamport": r["lamport"], "createdAt": r["created_at"]} for r in rows]
 
-    def assistant(self, action: str, text: str, task: dict[str, Any] | None, workspace_id: str | None) -> dict[str, Any]:
+    def assistant(self, action: str, text: str, task: dict[str, Any] | None, workspace_id: str | None, language: str = "ru") -> dict[str, Any]:
         source = (text or (task or {}).get("description") or (task or {}).get("title") or "").strip()
+        assistant_copy = {
+            "ru": {"checklist": ["Уточнить результат", "Разбить работу на шаги", "Проверить готовность"], "unassigned": "Не назначено"},
+            "en": {"checklist": ["Clarify the result", "Break the work into steps", "Check completion"], "unassigned": "Unassigned"},
+            "ig": {"checklist": ["Mee ka nsonaazụ doo anya", "Kewaa ọrụ ahụ n’usoro", "Lelee ma ọ dị njikere"], "unassigned": "Ekenyeghị"},
+            "uz": {"checklist": ["Natijani aniqlashtirish", "Ishni bosqichlarga bo‘lish", "Tayyorligini tekshirish"], "unassigned": "Tayinlanmagan"},
+            "uk": {"checklist": ["Уточнити результат", "Розбити роботу на кроки", "Перевірити готовність"], "unassigned": "Не призначено"},
+            "he": {"checklist": ["הבהרת התוצאה", "חלוקת העבודה לשלבים", "בדיקת מוכנות"], "unassigned": "לא משויך"},
+            "yi": {"checklist": ["קלאָר מאַכן דעם רעזולטאַט", "צעטיילן די אַרבעט אין שריט", "קאָנטראָלירן גרייטקייט"], "unassigned": "נישט צוגעוויזן"},
+        }.get(language, {})
         if action == "checklist":
             fragments = [part.strip(" .-\n") for part in re.split(r"[.!?;\n]+", source) if part.strip()]
-            generic = ["Уточнить результат", "Разбить работу на шаги", "Проверить готовность"]
+            generic = assistant_copy.get("checklist", ["Уточнить результат", "Разбить работу на шаги", "Проверить готовность"])
             items = (fragments if len(fragments) >= 2 else generic)[:8]
             return {"action": action, "checklist": [{"text": item[:100], "done": False} for item in items]}
         if action == "summary":
@@ -493,7 +502,8 @@ class PlatformService:
             load: dict[str, int] = {}
             for item in tasks:
                 if item.get("status") != "done":
-                    load[item.get("assignee") or "Unassigned"] = load.get(item.get("assignee") or "Unassigned", 0) + int(item.get("estimatedMinutes") or 0)
+                    assignee = item.get("assignee") or assistant_copy.get("unassigned", "Unassigned")
+                    load[assignee] = load.get(assignee, 0) + int(item.get("estimatedMinutes") or 0)
             return {"action": action, "capacity": [{"assignee": key, "minutes": value} for key, value in sorted(load.items(), key=lambda pair: pair[1])]}
         scored = sorted(tasks, key=lambda item: (item.get("priority") != "high", item.get("deadline") or "9999"))
         return {"action": action, "tasks": [{"id": item.get("id"), "title": item.get("title"), "reason": "priority+deadline"} for item in scored[:10]]}

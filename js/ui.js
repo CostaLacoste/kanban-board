@@ -34,7 +34,14 @@ function formatDuration(seconds) {
   const minutes = Math.floor(Math.max(0, seconds) / 60);
   const hours = Math.floor(minutes / 60);
   const remainder = minutes % 60;
-  return hours > 0 ? `${hours}h ${remainder}m` : `${minutes}m`;
+  const formatUnit = (value, unit) => new Intl.NumberFormat(getLocale(), {
+    style: "unit",
+    unit,
+    unitDisplay: "narrow",
+  }).format(value);
+  return hours > 0
+    ? `${formatUnit(hours, "hour")} ${formatUnit(remainder, "minute")}`
+    : formatUnit(minutes, "minute");
 }
 
 function elapsedSeconds(task) {
@@ -148,7 +155,10 @@ export function createTaskCard(task) {
     const time = document.createElement("div");
     time.className = "task-time";
     const summary = document.createElement("span");
-    summary.textContent = `${t("time.spent")}: ${formatDuration(elapsedSeconds(task))}${task.estimatedMinutes ? ` / ${task.estimatedMinutes}m` : ""}`;
+    const estimate = task.estimatedMinutes
+      ? new Intl.NumberFormat(getLocale(), { style: "unit", unit: "minute", unitDisplay: "narrow" }).format(task.estimatedMinutes)
+      : "";
+    summary.textContent = `${t("time.spent")}: ${formatDuration(elapsedSeconds(task))}${estimate ? ` / ${estimate}` : ""}`;
     const toggle = document.createElement("button");
     toggle.type = "button";
     toggle.dataset.action = "track-time";

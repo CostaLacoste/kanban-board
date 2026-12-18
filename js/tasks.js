@@ -38,7 +38,9 @@ function normalizeTaskData(taskData) {
   const title = String(taskData.title ?? "").trim();
 
   if (!title) {
-    throw new Error("Название задачи не может быть пустым");
+    const error = new Error("Название задачи не может быть пустым");
+    error.code = "TASK_TITLE_REQUIRED";
+    throw error;
   }
 
   return {
