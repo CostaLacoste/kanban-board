@@ -80,3 +80,22 @@ test("новые инструменты полностью переведены 
     assert.deepEqual(missing, [], `${language}: ${missing.join(", ")}`);
   }
 });
+
+test("все ключи интерфейса присутствуют во всех словарях", () => {
+  const keys = getTranslationKeys("ru");
+
+  for (const language of ["ru", "ig", "en", "uz", "uk", "he", "yi"]) {
+    const missing = keys.filter((key) => !hasTranslation(language, key));
+    assert.deepEqual(missing, [], `${language}: ${missing.join(", ")}`);
+  }
+});
+
+test("переводит служебные подписи, цвета и статусы синхронизации", () => {
+  setLanguage("en");
+
+  assert.equal(t("app.theme"), "Theme");
+  assert.equal(t("sync.local"), "● Local");
+  assert.equal(t("color.default"), "Default");
+  assert.equal(t("template.release"), "Release");
+  assert.equal(t("task.dependenciesIncomplete"), "Complete dependent tasks first");
+});

@@ -1,4 +1,4 @@
-const CACHE_NAME = "flowboard-v18";
+const CACHE_NAME = "flowboard-v19";
 const APP_SHELL = [
   "./",
   "./index.html",
@@ -15,20 +15,20 @@ const APP_SHELL = [
   "./css/components.css?v=12",
   "./css/overlays.css?v=12",
   "./css/variables.css?v=12",
-  "./js/main.js",
+  "./js/main.js?v=2",
   "./js/api.js",
   "./js/automations.js",
   "./js/boards.js",
   "./js/drag-drop.js",
   "./js/filters.js",
-  "./js/i18n.js",
+  "./js/i18n.js?v=2",
   "./js/importers.js",
   "./js/sorting.js",
   "./js/state.js",
   "./js/statistics.js",
   "./js/storage.js",
   "./js/tasks.js",
-  "./js/ui.js",
+  "./js/ui.js?v=2",
   "./js/vendor/vercel-analytics.js",
   "./js/workflow.js"
 ];

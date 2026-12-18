@@ -115,15 +115,15 @@ test("темы, сортировка и клавиатурные команды"
 
 test("переключает все языки, сохраняет выбор и включает RTL", async ({ page }) => {
   const languages = [
-    ["en", "Main board", "ltr", "Productivity hub", "Process"],
-    ["ig", "Bọdụ bụ isi", "ltr", "Ebe nrụpụta", "Usoro"],
-    ["uz", "Asosiy doska", "ltr", "Samaradorlik markazi", "Jarayon"],
-    ["uk", "Основна дошка", "ltr", "Центр продуктивності", "Процес"],
-    ["he", "לוח ראשי", "rtl", "מרכז פרודוקטיביות", "תהליך"],
-    ["yi", "הויפּט־ברעט", "rtl", "פּראָדוקטיוויטעט־צענטער", "פּראָצעס"],
+    ["en", "Main board", "ltr", "Productivity hub", "Process", "Theme", "● Local", "Default", "Release", "To do"],
+    ["ig", "Bọdụ bụ isi", "ltr", "Ebe nrụpụta", "Usoro", "Isiokwu ngosi", "● Mpaghara", "Nke ndabara", "Mwepụta", "Ihe a ga-eme"],
+    ["uz", "Asosiy doska", "ltr", "Samaradorlik markazi", "Jarayon", "Ko‘rinish mavzusi", "● Mahalliy", "Standart", "Reliz", "Bajarish kerak"],
+    ["uk", "Основна дошка", "ltr", "Центр продуктивності", "Процес", "Тема оформлення", "● Локально", "За замовчуванням", "Реліз", "Треба зробити"],
+    ["he", "לוח ראשי", "rtl", "מרכז פרודוקטיביות", "תהליך", "ערכת נושא", "● מקומי", "ברירת מחדל", "גרסה", "לביצוע"],
+    ["yi", "הויפּט־ברעט", "rtl", "פּראָדוקטיוויטעט־צענטער", "פּראָצעס", "אויסזען־טעמע", "● לאָקאַל", "סטאַנדאַרט", "אַרויסגאַבע", "צו טאָן"],
   ];
 
-  for (const [language, boardName, direction, hubTitle, processLabel] of languages) {
+  for (const [language, boardName, direction, hubTitle, processLabel, themeLabel, syncLabel, colorLabel, templateLabel, statusLabel] of languages) {
     await page.locator("#language-select").selectOption(language);
     await expect(page.locator("html")).toHaveAttribute("lang", language);
     await expect(page.locator("html")).toHaveAttribute("dir", direction);
@@ -134,6 +134,13 @@ test("переключает все языки, сохраняет выбор и
     await expect(page.locator("#productivity-title")).toHaveText(hubTitle);
     await expect(page.locator('[data-i18n="hub.processLabel"]')).toHaveText(processLabel);
     await page.locator('[data-action="close-productivity-hub"]').click();
+    await expect(page.locator(".theme-field .visually-hidden")).toHaveText(themeLabel);
+    await expect(page.locator("[data-sync-status]")).toHaveText(syncLabel);
+    await page.locator('[data-action="open-task-dialog"]').click();
+    await expect(page.locator('#task-color option[value="default"]')).toHaveText(colorLabel);
+    await expect(page.locator('#task-template option[value="template-release"]')).toHaveText(templateLabel);
+    await expect(page.locator('#task-status option[value="todo"]')).toHaveText(statusLabel);
+    await page.locator('[data-action="close-task-dialog"]').first().click();
   }
 
   await page.reload();

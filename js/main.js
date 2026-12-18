@@ -28,14 +28,14 @@ import {
   moveTask,
   updateTask,
 } from "./tasks.js";
-import { renderArchive, renderBoard, renderCalendar, showNotification } from "./ui.js";
+import { renderArchive, renderBoard, renderCalendar, showNotification } from "./ui.js?v=2";
 import {
   detectPreferredLanguage,
   getLanguage,
   setLanguage,
   t,
   translateDocument,
-} from "./i18n.js";
+} from "./i18n.js?v=2";
 import { applyAutomations, createAutomationRule, defaultAutomations } from "./automations.js";
 import { importExternalData } from "./importers.js";
 import {
@@ -229,6 +229,7 @@ let collaborationLamport = 0;
 let cloudBackups = [];
 let notificationSchedule = { leadMinutes: 60, digestFrequency: "daily", digestHour: 9, timezone: Intl.DateTimeFormat().resolvedOptions().timeZone };
 let dashboardPreferences = { overview: true, deadlines: true, workload: true, goals: true };
+let syncState = "local";
 
 function getBoardTasks({ archived = false } = {}) {
   return getTasks().filter(
@@ -371,6 +372,41 @@ function getColumnName(column) {
   return defaultColumnNames[column.id] === column.name
     ? t(`column.${column.id}`)
     : column.name;
+}
+
+const builtInTemplateTranslations = {
+  "template-release": {
+    name: "template.release",
+    checklist: ["template.releaseCheckBuild", "template.releaseUpdateDocs"],
+  },
+  "template-meeting": {
+    name: "template.meeting",
+    checklist: ["template.meetingPrepareAgenda", "template.meetingRecordDecisions"],
+  },
+  "template-bug": {
+    name: "template.bug",
+    checklist: ["template.bugReproduce", "template.bugAddTest"],
+  },
+};
+
+function localizeTemplate(template) {
+  const translation = builtInTemplateTranslations[template?.id];
+  if (!translation) return template;
+  const name = t(translation.name);
+  return {
+    ...template,
+    name,
+    data: {
+      ...template.data,
+      tags: [name.toLocaleLowerCase()],
+      checklist: translation.checklist.map((key) => ({ text: t(key) })),
+    },
+  };
+}
+
+function renderSyncStatus() {
+  syncStatus.dataset.state = syncState;
+  syncStatus.textContent = t(`sync.${syncState}`);
 }
 
 function syncBatchBar() {
@@ -950,7 +986,7 @@ function todayMonth() {
 
 function syncTaskFormOptions(taskId = "") {
   const selectedStatus = form.elements.status.value;
-  form.elements.status.replaceChildren(...columns.map((column) => new Option(column.name, column.id)));
+  form.elements.status.replaceChildren(...columns.map((column) => new Option(getColumnName(column), column.id)));
   form.elements.status.value = columns.some((column) => column.id === selectedStatus)
     ? selectedStatus
     : columns[0].id;
@@ -964,7 +1000,10 @@ function syncTaskFormOptions(taskId = "") {
     .forEach((task) => dependencySelect.add(new Option(task.title, task.id)));
 
   templateSelect.replaceChildren(new Option(t("extra.noTemplate"), ""));
-  templates.forEach((template) => templateSelect.add(new Option(template.name, template.id)));
+  templates.forEach((template) => {
+    const localized = localizeTemplate(template);
+    templateSelect.add(new Option(localized.name, localized.id));
+  });
 
   const selectedGoal = goalSelect.value;
   goalSelect.replaceChildren(new Option(t("planning.noGoal"), ""));
@@ -1187,6 +1226,8 @@ function applyRemoteWorkspace(payload) {
     setLanguage(payload.language);
     languageSelect.value = payload.language;
     translateDocument();
+    renderSyncStatus();
+    syncTaskFormOptions(form.elements.taskId.value);
   }
   persistWorkspace();
   applyingRemoteWorkspace = false;
@@ -1241,8 +1282,15 @@ function updateChecklistEditorEmptyState() {
 function addChecklistEditorItem(item = {}) {
   const row = checklistEditorTemplate.content.firstElementChild.cloneNode(true);
   row.dataset.checklistId = item.id ?? "";
-  row.querySelector(".checklist-editor__checkbox").checked = Boolean(item.done);
-  row.querySelector(".checklist-editor__text").value = item.text ?? "";
+  const checkbox = row.querySelector(".checklist-editor__checkbox");
+  const text = row.querySelector(".checklist-editor__text");
+  const remove = row.querySelector(".checklist-editor__remove");
+  checkbox.checked = Boolean(item.done);
+  checkbox.setAttribute("aria-label", t("checklist.completeAria"));
+  text.value = item.text ?? "";
+  text.placeholder = t("task.checklistItem");
+  text.setAttribute("aria-label", t("checklist.itemAria"));
+  remove.setAttribute("aria-label", t("checklist.removeAria"));
   checklistEditor.append(row);
   updateChecklistEditorEmptyState();
   row.querySelector(".checklist-editor__text").focus();
@@ -1494,7 +1542,7 @@ function moveCardWithKeyboard(card, key) {
     const targetStatus = statuses[statusIndex + (key === "ArrowLeft" ? -1 : 1)];
     if (!targetStatus) return;
     if (targetStatus === "done" && !areDependenciesComplete(task, getTasks())) {
-      showNotification("Сначала завершите связанные задачи", "error");
+      showNotification(t("task.dependenciesIncomplete"), "error");
       return;
     }
 
@@ -1566,7 +1614,7 @@ form.addEventListener("submit", (event) => {
   delete taskData.comment;
 
   if (taskData.status === "done" && !areDependenciesComplete(taskData, getTasks())) {
-    showNotification("Сначала завершите связанные задачи", "error");
+    showNotification(t("task.dependenciesIncomplete"), "error");
     return;
   }
 
@@ -1611,7 +1659,7 @@ form.addEventListener("input", (event) => {
 });
 
 templateSelect.addEventListener("change", () => {
-  const template = templates.find((item) => item.id === templateSelect.value);
+  const template = localizeTemplate(templates.find((item) => item.id === templateSelect.value));
   if (!template) return;
   const data = template.data;
   form.elements.description.value = data.description ?? "";
@@ -2051,7 +2099,7 @@ document.addEventListener("click", (event) => {
       syncBatchBar();
       break;
     case "save-template": {
-      const name = window.prompt("Название шаблона:", form.elements.title.value || "Новый шаблон");
+      const name = window.prompt(t("template.prompt"), form.elements.title.value || t("template.defaultName"));
       if (!name?.trim()) break;
       templates = [...templates, {
         id: globalThis.crypto?.randomUUID?.() ?? String(Date.now()),
@@ -2068,7 +2116,7 @@ document.addEventListener("click", (event) => {
       }].slice(-20);
       saveSetting("templates", templates);
       syncTaskFormOptions(form.elements.taskId.value);
-      showNotification("Шаблон сохранён");
+      showNotification(t("template.saved"));
       break;
     }
     case "add-column": {
@@ -2206,7 +2254,9 @@ languageSelect.addEventListener("change", () => {
   setLanguage(languageSelect.value);
   saveSetting("language", languageSelect.value);
   translateDocument();
+  renderSyncStatus();
   updateUndoButton();
+  syncTaskFormOptions(form.elements.taskId.value);
   refreshBoard();
   renderAccountPanel();
   renderNotificationCenter();
@@ -2268,9 +2318,10 @@ document.querySelectorAll("[data-sync-resolution]").forEach((button) => {
 });
 
 window.addEventListener("flowboard:sync", (event) => {
-  const labels = { queued: "◌ Queued", syncing: "↻ Syncing", synced: "● Synced", offline: "○ Offline", conflict: "! Conflict" };
-  syncStatus.dataset.state = event.detail.status;
-  syncStatus.textContent = labels[event.detail.status] || "● Local";
+  syncState = ["queued", "syncing", "synced", "offline", "conflict"].includes(event.detail.status)
+    ? event.detail.status
+    : "local";
+  renderSyncStatus();
   if (event.detail.status === "conflict" && !syncConflictDialog.open) syncConflictDialog.showModal();
 });
 
@@ -2382,7 +2433,7 @@ initDragAndDrop(board, (taskId, newStatus, beforeTaskId) => {
   const previousTask = getTaskById(taskId);
   if (!previousTask) return;
   if (newStatus === "done" && !areDependenciesComplete(previousTask, getTasks())) {
-    showNotification("Сначала завершите связанные задачи", "error");
+    showNotification(t("task.dependenciesIncomplete"), "error");
     return;
   }
 
@@ -2445,6 +2496,7 @@ const savedLanguage = loadSetting("language", null);
 setLanguage(savedLanguage ?? detectPreferredLanguage());
 languageSelect.value = getLanguage();
 translateDocument();
+renderSyncStatus();
 activeBoardId = loadSetting("activeBoard", getBoards()[0].id);
 sortMode = loadSetting("sort", "manual");
 sortSelect.value = sortMode;

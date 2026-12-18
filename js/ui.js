@@ -1,5 +1,5 @@
 import { calculateStatistics, isTaskOverdue } from "./statistics.js";
-import { getLocale, t } from "./i18n.js";
+import { getLocale, t } from "./i18n.js?v=2";
 import { getAttachmentUrl } from "./api.js";
 
 const template = document.querySelector("#task-card-template");
@@ -134,12 +134,13 @@ export function createTaskCard(task) {
   card.tabIndex = 0;
   card.setAttribute(
     "aria-label",
-    `${task.title}. Alt и стрелки — переместить задачу`,
+    t("task.moveHint", { title: task.title }),
   );
   card.querySelector(".task-card__title").textContent = task.title;
   card.querySelector('[data-action="edit-task"]').textContent = t("task.editButton");
   card.querySelector('[data-action="delete-task"]').textContent = t("task.deleteButton");
   card.querySelector("[data-i18n=\"task.checklist\"]").textContent = t("task.checklist");
+  card.querySelector(".task-card__tags").setAttribute("aria-label", t("task.tags"));
   renderTags(card, task);
   renderChecklist(card, task);
 
