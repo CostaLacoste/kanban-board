@@ -23,8 +23,17 @@
 
 .dialog__content {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 1.2rem;
+  min-width: 0;
   padding: clamp(1.25rem, 4vw, 2rem);
+}
+
+.dialog__content > *,
+.dialog__header > *,
+.form-row > *,
+.form-field {
+  min-width: 0;
 }
 
 .dialog__header,
@@ -42,6 +51,7 @@
 .dialog__header h2,
 .dialog--small h2 {
   font-size: clamp(1.5rem, 5vw, 2.25rem);
+  overflow-wrap: anywhere;
 }
 
 .dialog__actions {
@@ -55,6 +65,7 @@
 
 .form-field {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 0.45rem;
   color: var(--color-text);
   font-size: 0.8rem;
@@ -65,6 +76,8 @@
 .form-field select,
 .form-field textarea {
   width: 100%;
+  min-width: 0;
+  max-width: 100%;
   padding: 0.75rem 0.85rem;
   color: var(--color-text);
   resize: vertical;

@@ -1,4 +1,4 @@
-const CACHE_NAME = "flowboard-v17";
+const CACHE_NAME = "flowboard-v18";
 const APP_SHELL = [
   "./",
   "./index.html",
@@ -10,11 +10,11 @@ const APP_SHELL = [
   "./assets/icons/safari-pinned-tab.svg?v=2",
   "./assets/icons/flowboard-mark-192.png?v=3",
   "./assets/icons/flowboard-mark-512.png?v=3",
-  "./css/style.css?v=11",
-  "./css/base.css?v=11",
-  "./css/components.css?v=11",
-  "./css/overlays.css?v=11",
-  "./css/variables.css?v=11",
+  "./css/style.css?v=12",
+  "./css/base.css?v=12",
+  "./css/components.css?v=12",
+  "./css/overlays.css?v=12",
+  "./css/variables.css?v=12",
   "./js/main.js",
   "./js/api.js",
   "./js/automations.js",

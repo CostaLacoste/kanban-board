@@ -242,22 +242,62 @@ test("командная палитра, пакетные операции, вр
 });
 
 test("новые инструменты помещаются на мобильном экране", async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
+  await page.setViewportSize({ width: 320, height: 700 });
+  await page.locator("#language-select").selectOption("yi");
   await expect(page.locator('[data-action="open-command-palette"]')).toBeVisible();
 
   await page.keyboard.press("ControlOrMeta+K");
   await expect(page.locator("#command-dialog")).toBeVisible();
   const commandBox = await page.locator("#command-dialog").boundingBox();
   expect(commandBox.x).toBeGreaterThanOrEqual(0);
-  expect(commandBox.x + commandBox.width).toBeLessThanOrEqual(390);
+  expect(commandBox.x + commandBox.width).toBeLessThanOrEqual(320);
   await page.keyboard.press("Escape");
 
-  await page.locator('[data-action="open-productivity-hub"]').click();
-  await expect(page.locator('[data-automation="overdueHigh"]')).toBeAttached();
-  const hasHorizontalOverflow = await page.evaluate(() =>
+  for (const [openAction, closeAction, dialogId] of [
+    ["open-account", "close-account", "account-dialog"],
+    ["open-productivity-hub", "close-productivity-hub", "productivity-dialog"],
+  ]) {
+    await page.locator(`[data-action="${openAction}"]`).click();
+    await expect(page.locator(`#${dialogId}`)).toBeVisible();
+
+    const overflowingElements = await page.locator(`#${dialogId}`).evaluate((dialog) => {
+      const dialogBox = dialog.getBoundingClientRect();
+      return [...dialog.querySelectorAll("*")]
+        .filter((element) => {
+          const box = element.getBoundingClientRect();
+          const style = getComputedStyle(element);
+          return box.width > 0
+            && box.height > 0
+            && style.visibility !== "hidden"
+            && (box.left < dialogBox.left - 1 || box.right > dialogBox.right + 1);
+        })
+        .map((element) => {
+          const box = element.getBoundingClientRect();
+          return {
+            element: element.id || element.className || element.tagName,
+            left: Math.round(box.left),
+            right: Math.round(box.right),
+            dialogLeft: Math.round(dialogBox.left),
+            dialogRight: Math.round(dialogBox.right),
+          };
+        });
+    });
+
+    expect(overflowingElements).toEqual([]);
+    await page.locator(`[data-action="${closeAction}"]`).click();
+  }
+
+  expect(await page.evaluate(() =>
     document.documentElement.scrollWidth > document.documentElement.clientWidth,
-  );
-  expect(hasHorizontalOverflow).toBe(false);
+  )).toBe(false);
+
+  for (const width of [768, 1024, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    const overflow = await page.evaluate(() =>
+      document.documentElement.scrollWidth > document.documentElement.clientWidth,
+    );
+    expect({ width, overflow }).toEqual({ width, overflow: false });
+  }
 });
 
 test("настраивает API и регистрирует аккаунт", async ({ page }) => {
